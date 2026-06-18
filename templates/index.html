@@ -87,12 +87,18 @@
                 <!-- Feed Header -->
                 <div class="feed-header">
                     <span id="results-count">Showing 0 updates</span>
-                    <div class="feed-sort">
-                        <span>Sort:</span>
-                        <select id="sort-select">
-                            <option value="newest">Newest First</option>
-                            <option value="oldest">Oldest First</option>
-                        </select>
+                    <div class="feed-actions-group" style="display: flex; gap: 1rem; align-items: center;">
+                        <button id="export-csv-btn" class="btn btn-outline" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;" title="Export Current List to CSV">
+                            <i data-lucide="download" style="width: 14px; height: 14px;"></i>
+                            <span>Export CSV</span>
+                        </button>
+                        <div class="feed-sort">
+                            <span>Sort:</span>
+                            <select id="sort-select">
+                                <option value="newest">Newest First</option>
+                                <option value="oldest">Oldest First</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
 

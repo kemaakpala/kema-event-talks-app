@@ -21,6 +21,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const typeFilters = document.getElementById('type-filters');
     const resultsCount = document.getElementById('results-count');
     const sortSelect = document.getElementById('sort-select');
+    const exportCsvBtn = document.getElementById('export-csv-btn');
     
     const updatesFeed = document.getElementById('updates-feed');
     const feedLoading = document.getElementById('feed-loading');
@@ -102,21 +103,12 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // 2. Render Feed Items based on filters and sorting
-    function renderFeed() {
-        feedLoading.style.display = 'none';
-        
-        // Clear previous cards (keeping loading and empty elements)
-        const cards = updatesFeed.querySelectorAll('.update-card');
-        cards.forEach(card => card.remove());
-
-        // Apply filters
+    // Helper to get current filtered and sorted updates list
+    function getFilteredAndSortedUpdates() {
         let filtered = updates.filter(update => {
-            // Type filter
             const matchesType = currentFilterType === 'all' || 
                 update.type.toLowerCase() === currentFilterType.toLowerCase();
             
-            // Search filter (searches in type, date, and text content)
             const searchLower = searchTerm.toLowerCase();
             const matchesSearch = searchTerm === '' || 
                 update.type.toLowerCase().includes(searchLower) ||
@@ -126,12 +118,24 @@ document.addEventListener('DOMContentLoaded', () => {
             return matchesType && matchesSearch;
         });
 
-        // Apply sorting
         filtered.sort((a, b) => {
             const dateA = new Date(a.updated || a.date);
             const dateB = new Date(b.updated || b.date);
             return sortOrder === 'newest' ? dateB - dateA : dateA - dateB;
         });
+
+        return filtered;
+    }
+
+    // 2. Render Feed Items based on filters and sorting
+    function renderFeed() {
+        feedLoading.style.display = 'none';
+        
+        // Clear previous cards (keeping loading and empty elements)
+        const cards = updatesFeed.querySelectorAll('.update-card');
+        cards.forEach(card => card.remove());
+
+        let filtered = getFilteredAndSortedUpdates();
 
         // Show/hide empty state
         if (filtered.length === 0) {
@@ -158,6 +162,9 @@ document.addEventListener('DOMContentLoaded', () => {
                         <span class="card-date">${update.date}</span>
                     </div>
                     <div class="card-quick-actions">
+                        <button class="card-action-btn copy-action" title="Copy to Clipboard">
+                            <i data-lucide="copy"></i>
+                        </button>
                         <button class="card-action-btn tweet-action" title="Quick Tweet">
                             <i data-lucide="twitter"></i>
                         </button>
@@ -172,6 +179,30 @@ document.addEventListener('DOMContentLoaded', () => {
             card.addEventListener('click', (e) => {
                 // If clicked on a link inside the card content, do standard navigation
                 if (e.target.tagName === 'A' || e.target.closest('a')) {
+                    return;
+                }
+                
+                // If clicked on copy button
+                if (e.target.closest('.copy-action')) {
+                    e.stopPropagation();
+                    navigator.clipboard.writeText(update.text).then(() => {
+                        showToast('Copied update text to clipboard!', 'success');
+                        
+                        // Temporarily change icon to a checkmark
+                        const copyIcon = card.querySelector('.copy-action i');
+                        if (copyIcon) {
+                            copyIcon.setAttribute('data-lucide', 'check');
+                            lucide.createIcons();
+                            
+                            setTimeout(() => {
+                                copyIcon.setAttribute('data-lucide', 'copy');
+                                lucide.createIcons();
+                            }, 1500);
+                        }
+                    }).catch(err => {
+                        console.error('Copy failed:', err);
+                        showToast('Failed to copy to clipboard', 'error');
+                    });
                     return;
                 }
                 
@@ -326,8 +357,44 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 4000);
     }
 
+    // 6. Export currently filtered and sorted updates to CSV
+    function exportToCSV() {
+        const currentFiltered = getFilteredAndSortedUpdates();
+        if (currentFiltered.length === 0) {
+            showToast('No updates to export!', 'error');
+            return;
+        }
+
+        const headers = ['Date', 'Type', 'Link', 'Description'];
+        const rows = currentFiltered.map(u => [
+            `"${u.date.replace(/"/g, '""')}"`,
+            `"${u.type.replace(/"/g, '""')}"`,
+            `"${u.link.replace(/"/g, '""')}"`,
+            `"${u.text.replace(/"/g, '""')}"`
+        ]);
+
+        const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+        
+        // Create Blob and download
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.setAttribute('href', url);
+        link.setAttribute('download', `bigquery_releases_export_${new Date().toISOString().slice(0, 10)}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        showToast(`Exported ${currentFiltered.length} updates to CSV!`, 'success');
+    }
+
     // 7. Event Listeners setup
     
+    // Export CSV button
+    if (exportCsvBtn) {
+        exportCsvBtn.addEventListener('click', exportToCSV);
+    }
+
     // Refresh button
     refreshBtn.addEventListener('click', () => {
         fetchReleaseNotes(true);

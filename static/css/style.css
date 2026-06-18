@@ -603,6 +603,11 @@ body::after {
     color: var(--twitter-blue);
 }
 
+.card-action-btn.copy-action:hover {
+    background-color: rgba(20, 184, 166, 0.1);
+    color: var(--accent-secondary);
+}
+
 .card-action-btn i {
     width: 16px;
     height: 16px;
